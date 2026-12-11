@@ -1,0 +1,11 @@
+# Simülasyonda görevi (main.py) çalıştırmak için gerekenler. kur.sh bunu
+# ~/venvs/qrdive ortamına kurar. Yalnızca testler için: requirements-test.txt
+numpy>=1.24,<2
+opencv-python==4.11.0.86
+zxing-cpp==3.2.1
+qrcode
+Pillow
+PyYAML
+mavsdk>=3,<4     # 4.x farklı ve uyumsuz bir API
+rich
+websockets

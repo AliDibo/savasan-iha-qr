@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+*.so
+.venv/
+venv/
+.pytest_cache/
+.idea/
+.vscode/
+*.log
+*.ulg
+mission_logs.json
+
+# kur.sh'ın bu makine için yazdığı ayar
+.sim_ayar
+
+# Sim oturum logları (sim_stop.sh arşivler)
+sim_logs/
+graphify-out/
+
+# Claude Code yerel bağlamı (commit'lenmez)
+CLAUDE.md
+docs/sartname_ozet.md
+*.pdf

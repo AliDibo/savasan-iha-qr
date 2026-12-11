@@ -1,0 +1,79 @@
+# KAMERA. Tek dosya, elle yazılır ve diğer her şey ondan türetilir.
+#
+# BU DOSYA NEDEN VAR
+# ------------------
+# Kamera parametreleri eskiden bir Gazebo model dosyası olan
+# models/nose_cam/model.sdf içinde yaşıyordu. Simülasyonu çalıştırdığınız
+# sürece bu sorun değil, ama geometriyi yalnızca kendi kamerasıyla kullanmak
+# isteyen biri için yanlış biçim: onun elinde gz modeli değil, bir lens ve bir
+# veri sayfası vardır. Odak uzaklığını değiştirmek için SDF'i elle düzenlemesini istemek terstir.
+#
+# Bu yüzden yön tersine çevrildi. Kaynak bu dosyadır ve
+# models/nose_cam/model.sdf ondan ÜRETİLİR:
+#
+#     python3 sim/tools/cam_params.py --write-model
+#
+# Burada bir sayıyı değiştirin, yeniden üretin; simülasyon, teşhis kamerası,
+# ölçüm düzeneği ve okuma tablosunun "teorik px" sütunu hep birlikte
+# değişir. Birbirlerinden kopabilecekleri bir yer yoktur.
+#
+# KENDİ KAMERANIZI KULLANMAK İÇİN: `geometry` altındaki dört sayıyı değiştirin.
+# Ya sensor_width_mm + focal_length_mm verin, ya da tek bildiğiniz buysa
+# doğrudan hfov_deg verin. İkisini birden verirseniz çapraz kontrol edilirler
+# ve uyuşmazlık bir uyarı değil, bir hatadır.
+
+# ---------------------------------------------------------------- kimlik
+# Hiçbir hesaplamada kullanılmaz. Aşağıdaki sayılar isimsiz sabitler olmak
+# yerine gerçek bir parçaya kadar izlenebilsin diye burada.
+model: DFM 37UR0234-ML (The Imaging Source)
+sensor: onsemi AR0234CS CMOS
+format: 1/2.6"
+lens: 6 mm
+
+# ---------------------------------------------------------------- geometri
+geometry:
+  # ⚠️ ÜRETİCİNİN 5.62'Sİ DEĞİL 5.76. Üretici sayfası kendisiyle çelişiyor:
+  #        1920 px x 3.0 um = 5.76 mm   (üretici 5.62 diyor)
+  #        1200 px x 3.0 um = 3.60 mm   (üretici 3.20 diyor)
+  #        1080 px x 3.0 um = 3.24 mm   <- "3.20" buna çok daha yakın
+  #    yani "etkin alanları" muhtemelen tam 1920x1200 dizi değil.
+  #    Render motorunun iğne deliği modeli piksel geometrisiyle uyuşmalıdır: gz
+  #    3.0 um'lik 1920 sütun örnekler, bu da 5.76 mm eder.
+  #
+  #    Belirsizliğin büyüklüğü ve yönü, ki gerçekten önemli olan budur:
+  #        5.76 mm -> 51.28 derece
+  #        5.62 mm -> 50.19 derece   1.09 derece fark, %2.1
+  #    Daha geniş bir HFOV aynı 1920 piksele daha çok dünya sığdırır, bu yüzden
+  #    hedef DAHA KÜÇÜK görünür ve okuma menzili gerçekte olduğundan KÖTÜ çıkar.
+  #    Hata güvenli taraftadır ve ölçülen 40 m eşiği etkilenmez çünkü 10 m'lik
+  #    adımlarla bulundu.
+  #
+  #    Kesin cevap bir veri sayfası tartışması değildir: kameranın önüne bir
+  #    satranç tahtası koyun ve OpenCV calibrateCamera çalıştırın.
+  sensor_width_mm: 5.76
+  focal_length_mm: 6.0
+
+  width: 1920
+
+  # ⚠️ SENSÖRÜN 1200'Ü DEĞİL 1080. Sensör 1920x1200, yani 16:10 ve teslim
+  #    biçimi yalnızca 4:3, 5:4 ve 16:9'a izin veriyor. 16:10 listede yok, bu
+  #    yüzden okuma 1080 satıra kırpılıyor (üstten 60, alttan
+  #    60).
+  #    Sonuç, dalış geometrisinin gerçekte elde ettiği dikey görüş alanıdır:
+  #    30.22 derece; tam sensör 33.40 derece
+  #    verirdi.
+  height: 1080
+
+# ------------------------------------------------------------- simülasyon
+# Yalnızca gz modeli üretilirken kullanılır. Buradaki hiçbir şey geometriyi etkilemez.
+simulation:
+  # Kamera burna monte edilmiştir, boylamsal eksene paralel ve ona göre
+  # sabittir - burun nereye bakıyorsa oraya bakar, asla aşağı değil.
+  # Bütün dalış geometrisi bu tek kısıttan çıkar.
+  pose: 0 0 0 0 0 0
+  topic: camera
+  update_rate_hz: 30
+  near_clip_m: 0.1
+  far_clip_m: 3000
+  image_format: R8G8B8
+  mass_kg: 0.050

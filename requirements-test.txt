@@ -1,0 +1,28 @@
+# What the TEST SUITE needs, and nothing else.
+#
+# Deliberately not "everything the project imports". Running the simulation
+# additionally wants PX4, Gazebo Garden and ROS 2 Humble, none of which come
+# from pip and none of which the tests touch - the tests cover geometry,
+# perception and the state machine, all of which run on a bare machine.
+#
+# ⚠️ ultralytics/torch is NOT here on purpose. perception.py imports YOLO
+#    lazily, inside the function that needs it, so nothing in the test path
+#    pulls it in. Listing it would turn a 30 second install into a 2 GB one
+#    for code no test executes.
+#
+# QR decoding is zxing-cpp (pyzbar was removed). It ships as a self-contained
+# wheel - no system library - for x86_64 and aarch64 (Jetson), so nothing
+# needs apt-get.
+#
+# Verified in a clean virtualenv on 2026-08-06: these alone give 43 passed.
+
+numpy>=1.24,<2            # cv_bridge in the sim is built against numpy 1.x
+opencv-python-headless    # headless: the tests never open a window
+zxing-cpp                 # QR decoder (qr_decoder.py)
+qrcode                    # the tests synthesise QR targets to decode
+Pillow                    # qrcode renders through it; make_gif.py needs it too
+PyYAML                    # sim/camera.yaml
+mavsdk<4                  # vehicle.py uses the gRPC API (mavsdk.offboard); v4 is a different, incompatible binding
+rich                      # logger.py
+websockets                # the ground-station link
+pytest

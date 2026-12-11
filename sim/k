@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# Simülasyonun tek komutu. Ana makinede de qrsim kutusunun içinde de çalışır.
+# Kurulum: ./kur.sh (bir kerelik)     Kullanım: k help
+set -u
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+TOOLS="$(dirname "$SELF")/tools"
+LOG=/tmp/mission.log
+VENV="${VENV:-$HOME/venvs/qrdive}"; export VENV
+# kur.sh'ın yazdığı ayar: MOD=kutu|yerel, PX4_DIR
+MOD=kutu; AYAR="$(dirname "$TOOLS")/../.sim_ayar"
+[ -f "$AYAR" ] && . "$AYAR"
+[ -n "${PX4_DIR:-}" ] && export PX4_DIR
+
+usage() {
+  cat <<'H'
+
+  Terminal 1 (log)      k start     simülasyonu açar, log burada akar
+  Terminal 2 (komut)    k t         gibi; ya da yalnız "k" yazıp art arda: t, a, ...
+
+    t   takeoff   kalk, 120 m'ye çık, HOLD
+    a   align     hizalan, dal, QR oku, pas geç, HOLD
+    h   hold      olduğu yerde tur at
+    x   abort     görevi iptal et
+    i   idle      IDLE'a dön
+    p   pursuit   takip
+
+    start --gui   Gazebo 3B penceresiyle aç
+    start --fps 60  kamera FPS sınırını değiştirerek aç (varsayılan 30)
+    log           logu başka bir terminalde izle (Ctrl+C simülasyonu kapatmaz)
+    exit          simülasyonu tamamen kapat
+
+H
+}
+
+# Kutunun dışındaysak aynı komutu kutunun içinde çalıştır.
+case "${1:-}" in help|-h|--help|'?') usage; exit 0 ;; esac
+if [ "$MOD" = kutu ] && [ "${CONTAINER_ID:-}" != qrsim ]; then
+  if ! command -v distrobox >/dev/null || ! distrobox list --no-color 2>/dev/null | grep -q "| qrsim "; then
+    echo "Kurulum yapılmamış. Önce:  $(readlink -f "$(dirname "$SELF")/..")/kur.sh"; exit 1
+  fi
+  exec distrobox enter qrsim -- bash "$SELF" "$@"
+fi
+# Birden çok ağ arayüzü / VPN varken gz süreçleri birbirini bulamıyor.
+export GZ_IP="${GZ_IP:-127.0.0.1}"
+
+running() { pgrep -f "mai[n]\.py" >/dev/null; }
+
+send() {
+  local from line
+  running || { echo "Simülasyon kapalı. Önce: k start"; return 1; }
+  touch "$LOG"; from=$(( $(wc -l < "$LOG") + 1 ))
+  "$VENV/bin/python" "$TOOLS/command.py" "$1" >/dev/null 2>&1 \
+    || { echo "Gönderilemedi: görev henüz hazır değil (HAZIR yazısını bekle)"; return 1; }
+  # Görevin cevabını logdan bekle: kabul mü, ret mi?
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    line=$(tail -n +"$from" "$LOG" | grep -am1 -E "Command '$1' accepted|Command rejected")
+    case "$line" in
+      *accepted*) echo "KABUL: $1"; return 0 ;;
+      *rejected*) echo "RET: ${line#*rejected: }"; return 1 ;;
+    esac
+    sleep 0.2
+  done
+  echo "Gönderildi ama cevap gelmedi: $1 (loga bak)"; return 1
+}
+
+stop() {
+  # Önce başlatıcıya söyle (kendi terminalini de düzgün kapatır), yoksa süreçleri kapat.
+  local pid; pid=$(pgrep -o -f "^bash [^ ]*/sim_start\.sh( |$)")
+  if [ -n "$pid" ]; then
+    echo "Kapatılıyor..."
+    kill -TERM "$pid"
+    for _ in $(seq 60); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
+  fi
+  bash "$TOOLS/sim_stop.sh"
+}
+
+run() {
+  case "$1" in
+    t|takeoff) send takeoff ;;
+    a|align)   send align ;;
+    h|hold)    send hold ;;
+    x|abort)   send abort ;;
+    i|idle)    send idle ;;
+    p|pursuit) send pursuit ;;
+    start)
+      shift
+      # Yalnızca Intel xe ekran sürücüsünde görüldü.
+      [ -d /sys/module/xe ] && case "$(uname -r)" in
+        7.0.0-44-*) echo "DUR: bu çekirdek (7.0.0-44) simülasyonda laptopu çökertiyor."
+                    echo "Yeniden başlatıp 7.0.0-31'i seç."; return 1 ;;
+      esac
+      # Güncel PX4'te (1.16+) uçak bu ayarlar olmadan kalkamıyor.
+      exec bash "$TOOLS/sim_start.sh" --px4-param FW_THR_MAX=1.0 \
+        --px4-param FW_THR_TRIM=0.63 --px4-param FW_ARSP_SCALE_EN=0 "$@" ;;
+    log)  exec bash "$TOOLS/log.sh" 40 ;;
+    exit) stop ;;
+    help|-h|--help|'?') usage ;;
+    *) echo "Bilinmeyen komut: $1"; usage; return 1 ;;
+  esac
+}
+
+[ $# -gt 0 ] && { run "$@"; exit $?; }
+
+usage
+while read -e -r -p "k> " cmd; do
+  set -f; set -- $cmd; set +f
+  [ $# -eq 0 ] && continue
+  case "$1" in
+    q) break ;;
+    start) echo "Bunu log terminalinde çalıştır: k start" ;;
+    log)   echo "Bunu ayrı bir terminalde çalıştır: k log" ;;
+    exit)  stop; break ;;
+    *)     run "$@" ;;
+  esac
+done

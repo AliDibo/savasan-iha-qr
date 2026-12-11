@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sdf version='1.9'>
+  <model name='nose_cam'>
+    <!--
+      ⚠️ GENERATED FILE. DO NOT EDIT BY HAND.
+         Source: sim/camera.yaml
+         Regenerate: run sim/tools/cam_params.py with the write-model flag.
+
+      (The flag is spelled out rather than written literally because two
+       consecutive hyphens are ILLEGAL inside an XML comment. Putting it in
+       verbatim makes this file unparseable, which means gz silently refuses
+       to load the camera and the whole simulation goes dark.)
+
+      Every number below comes from that YAML, and so does the reasoning
+      behind them - which sensor width and why, why 1080 rows and not 1200.
+      Editing this file instead means the next regeneration silently throws
+      your change away.
+
+      Camera: DFM 37UR0234-ML (The Imaging Source)
+      Sensor: onsemi AR0234CS CMOS, 1/2.6", 6 mm lens
+      HFOV  : 2*atan(5.76 / (2*6.0)) = 51.28 deg
+      VFOV  : 30.22 deg at 1920x1080
+    -->
+    <pose>0 0 0 0 0 0</pose>
+    <self_collide>false</self_collide>
+    <static>false</static>
+    <link name="nose_cam/base_link">
+      <inertial>
+        <pose>0 0 0 0 0 0</pose>
+        <mass>0.050</mass>
+        <inertia>
+          <ixx>0.00004</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>0.00004</iyy><iyz>0</iyz><izz>0.00004</izz>
+        </inertia>
+      </inertial>
+      <sensor name="imager" type="camera">
+        <pose>0 0 0 0 0 0</pose>
+        <camera>
+          <horizontal_fov>0.895040</horizontal_fov>
+          <image>
+            <width>1920</width>
+            <height>1080</height>
+            <format>R8G8B8</format>
+          </image>
+          <clip>
+            <near>0.1</near>
+            <far>3000</far>
+          </clip>
+        </camera>
+        <always_on>1</always_on>
+        <update_rate>30</update_rate>
+        <visualize>true</visualize>
+        <topic>camera</topic>
+      </sensor>
+      <gravity>true</gravity>
+      <velocity_decay/>
+    </link>
+  </model>
+</sdf>
